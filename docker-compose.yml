@@ -1,0 +1,80 @@
+services:
+  db:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-daily_bread}
+      MYSQL_USER: ${MYSQL_USER:-daily_bread}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-daily_bread_local}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root_local}
+    ports:
+      - "${MYSQL_PORT:-3306}:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./infra/mysql:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost -u root -p$$MYSQL_ROOT_PASSWORD"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  api:
+    build: .
+    command: npm run start --workspace=@daily-bread/api
+    environment:
+      PORT: 3001
+      DB_HOST: db
+      DB_PORT: 3306
+      DB_USER: ${MYSQL_USER:-daily_bread}
+      DB_PASSWORD: ${MYSQL_PASSWORD:-daily_bread_local}
+      DB_NAME: ${MYSQL_DATABASE:-daily_bread}
+      DB_ALLOW_PUBLIC_KEY_RETRIEVAL: "true"
+      WEB_ORIGIN: http://localhost:${WEB_PORT:-3000}
+      ADMIN_USERNAME: ${ADMIN_USERNAME:-admin}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-daily-bread-local-admin}
+      ADMIN_SESSION_SECRET: ${ADMIN_SESSION_SECRET:-daily-bread-local-session-secret-change-me}
+      INTERNAL_API_KEY: ${INTERNAL_API_KEY:-daily-bread-local-internal-key-change-me}
+      ADMIN_COOKIE_SECURE: ${ADMIN_COOKIE_SECURE:-false}
+      MIDTRANS_SERVER_KEY: ${MIDTRANS_SERVER_KEY:-}
+      MIDTRANS_IS_PRODUCTION: ${MIDTRANS_IS_PRODUCTION:-false}
+      N8N_ORDERS_WEBHOOK_URL: ${N8N_ORDERS_WEBHOOK_URL-http://n8n:5678/webhook/orders-sync}
+      WEB_PUBLIC_URL: ${WEB_PUBLIC_URL:-http://localhost:${WEB_PORT:-3000}}
+      UPLOAD_DIR: /data/uploads
+    volumes:
+      - uploads_data:/data/uploads
+    ports:
+      - "${API_PORT:-3001}:3001"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  web:
+    build: .
+    command: npm run dev --workspace=@daily-bread/web -- --host 0.0.0.0
+    environment:
+      API_PROXY_TARGET: http://api:3001
+      VITE_N8N_URL: http://localhost:${N8N_PORT:-5678}
+    ports:
+      - "${WEB_PORT:-3000}:3000"
+    depends_on:
+      - api
+
+  n8n:
+    image: n8nio/n8n:latest
+    ports:
+      - "${N8N_PORT:-5678}:5678"
+    environment:
+      N8N_HOST: localhost
+      N8N_PORT: 5678
+      N8N_PROTOCOL: http
+      INTERNAL_API_KEY: ${INTERNAL_API_KEY:-daily-bread-local-internal-key-change-me}
+      N8N_BLOCK_ENV_ACCESS_IN_NODE: "false"
+    volumes:
+      - n8n_data:/home/node/.n8n
+      - ./automation/n8n/sample-products.xlsx:/home/node/.n8n-files/sample-products.xlsx:ro
+    depends_on:
+      - api
+
+volumes:
+  mysql_data:
+  uploads_data:
+  n8n_data:

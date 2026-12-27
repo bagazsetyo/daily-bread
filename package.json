@@ -1,0 +1,15 @@
+{
+  "name": "daily-bread",
+  "private": true,
+  "workspaces": ["apps/*"],
+  "scripts": {
+    "dev:web": "npm run dev --workspace=@daily-bread/web",
+    "dev:api": "npm run dev --workspace=@daily-bread/api",
+    "build": "npm run build --workspaces",
+    "lint": "npm run lint --workspaces",
+    "db:fresh": "node scripts/db-fresh.mjs",
+    "test:smoke": "node scripts/smoke-order.mjs",
+    "test:admin-import": "node scripts/smoke-admin-import.mjs"
+  },
+  "engines": { "node": ">=22.20.0" }
+}

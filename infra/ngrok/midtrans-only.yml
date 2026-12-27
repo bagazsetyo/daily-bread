@@ -1,0 +1,9 @@
+# Only the Midtrans payment notification may come in from the internet.
+# Run: ngrok http 3001 --traffic-policy-file infra/ngrok/midtrans-only.yml
+on_http_request:
+  - expressions:
+      - "!(req.method == 'POST' && req.url.path == '/api/payments/midtrans/notification')"
+    actions:
+      - type: deny
+        config:
+          status_code: 404

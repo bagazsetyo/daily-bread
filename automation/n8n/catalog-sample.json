@@ -1,0 +1,65 @@
+{
+  "name": "Daily Bread - Sample Catalog Import",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "manual-trigger",
+      "name": "Manual Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [240, 300]
+    },
+    {
+      "parameters": { "operation": "read", "fileSelector": "/home/node/.n8n-files/sample-products.xlsx", "options": {} },
+      "id": "read-sample",
+      "name": "Read Sample XLSX",
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1.1,
+      "position": [460, 300]
+    },
+    {
+      "parameters": { "operation": "xlsx", "binaryPropertyName": "data", "options": {} },
+      "id": "extract-sample",
+      "name": "Extract XLSX",
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1,
+      "alwaysOutputData": true,
+      "position": [680, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Data dicek oleh API supaya kesalahan tercatat di halaman admin Sinkronisasi.\nconst rows = $input.all().map(item => item.json).filter(row => Object.keys(row).length > 0);\nreturn [{ json: { sourceFile: 'sample-products.xlsx', products: rows.map(row => ({ sku: String(row.sku ?? ''), name: String(row.name ?? ''), price: row.price ?? null, isActive: row.isActive ?? null })) } }];"
+      },
+      "id": "map-sample",
+      "name": "Map Products",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [900, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://api:3001/api/internal/products/import",
+        "sendHeaders": true,
+        "headerParameters": { "parameters": [{ "name": "x-internal-api-key", "value": "={{$env.INTERNAL_API_KEY}}" }] },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{$json}}",
+        "options": {}
+      },
+      "id": "send-catalog",
+      "name": "Import Catalog",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1120, 300]
+    }
+  ],
+  "connections": {
+    "Manual Trigger": { "main": [[{ "node": "Read Sample XLSX", "type": "main", "index": 0 }]] },
+    "Read Sample XLSX": { "main": [[{ "node": "Extract XLSX", "type": "main", "index": 0 }]] },
+    "Extract XLSX": { "main": [[{ "node": "Map Products", "type": "main", "index": 0 }]] },
+    "Map Products": { "main": [[{ "node": "Import Catalog", "type": "main", "index": 0 }]] }
+  },
+  "settings": { "executionOrder": "v1" },
+  "active": false
+}

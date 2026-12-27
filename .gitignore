@@ -1,0 +1,9 @@
+node_modules/
+dist/
+.env
+*.tsbuildinfo
+.DS_Store
+coverage/
+.npm-cache/
+docs/
+uploads/
